@@ -1,0 +1,574 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Mini Tabletop — Background + Token Photos (SAFE)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{ --bg:#0b0f1a; --panel:#0f172a; --text:#e5e7eb; --muted:#9ca3af; --border:#1f2937; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .app{display:grid; grid-template-columns: 300px 1fr; grid-template-rows: 56px 1fr; gap:10px; height:100%; padding:10px}
+  .bar{grid-column:1/-1; display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:8px 10px}
+  .btn{background:#111827; border:1px solid var(--border); color:#e5e7eb; border-radius:10px; padding:8px 12px; cursor:pointer}
+  .btn:hover{border-color:#273449}
+  .seg{display:flex; gap:6px; background:#0e1424; border:1px solid var(--border); padding:4px; border-radius:10px}
+  .seg button{background:transparent; color:#9ca3af; border:0; padding:6px 10px; border-radius:8px; cursor:pointer}
+  .seg button.active{background:#1f2937; color:#e5e7eb}
+  .left{background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; min-height:0}
+  .sect{padding:10px 10px 0; font-weight:700; color:#cbd5e1; letter-spacing:.03em; text-transform:uppercase; font-size:12px}
+  .pane{padding:10px; border-top:1px solid var(--border); min-height:0; overflow:auto}
+  .field{display:flex; flex-direction:column; gap:6px; margin-bottom:10px}
+  .field label{font-size:12px; color:#9ca3af}
+  .field input[type="file"]{background:#0b1324; border:1px solid var(--border); color:#e5e7eb; padding:8px; border-radius:10px}
+  .thumbs{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px,1fr)); gap:8px}
+  .thumb{display:flex; flex-direction:column; gap:6px; padding:6px; background:#0b1324; border:1px solid var(--border); border-radius:10px; align-items:center}
+  .thumb img{width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:8px}
+  .thumb button{width:100%; padding:6px; border-radius:8px; font-size:12px; border:1px solid var(--border); background:#111827; color:#e5e7eb; cursor:pointer}
+  .toklist{display:grid; gap:6px}
+  .tokrow{display:grid; grid-template-columns: 28px 1fr auto; gap:8px; align-items:center; padding:6px; background:#0b1324; border:1px solid var(--border); border-radius:10px}
+  .tokswatch{width:24px; height:24px; border-radius:6px; border:1px solid #263241; background:#1e293b; overflow:hidden}
+  .tokswatch img{width:100%; height:100%; object-fit:cover}
+  .tokrow .name{font-size:13px; color:#e5e7eb; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .tokrow .mini{font-size:12px; color:#9ca3af}
+  .stageWrap{position:relative; background:#080c16; border:1px solid var(--border); border-radius:12px; overflow:hidden}
+  .stageToolbar{position:absolute; z-index:5; left:10px; top:10px; display:flex; gap:6px; background:#0e1627cc; padding:6px; border-radius:10px; border:1px solid var(--border)}
+  .pill{font-size:11px; padding:2px 6px; border:1px solid var(--border); border-radius:999px; color:#cbd5e1; background:#0b1324}
+  .stage{width:100%; height:100%}
+
+  .tokenEditor{
+    position:absolute; left:12px; bottom:12px; z-index:6; display:none; min-width:260px;
+    background:#0b1324; border:1px solid var(--border); border-radius:12px; padding:10px; box-shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  .tokenEditor .title{font-weight:700; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:#cbd5e1; margin-bottom:6px}
+  .tokenEditor .row{display:flex; gap:8px; align-items:center; margin:6px 0}
+  .tokenEditor input[type="text"]{flex:1; background:#0b1426; border:1px solid var(--border); color:#e5e7eb; padding:6px 8px; border-radius:8px; outline:none}
+  .tokenEditor input[type="color"]{width:40px; height:32px; padding:0; border:1px solid var(--border); border-radius:8px; background:#0b1426}
+  .tokenEditor select{flex:1; background:#0b1426; border:1px solid var(--border); color:#e5e7eb; padding:6px 8px; border-radius:8px}
+  .tokenEditor .hint{font-size:11px; color:#9ca3af}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <div class="bar">
+    <div class="seg" id="toolSeg">
+      <button data-tool="selectToken" title="S">Select Token (S)</button>
+      <button data-tool="panMap" title="P">Pan Map (P)</button>
+      <button data-tool="token" title="T">Drop Token (T)</button>
+      <button data-tool="erase" title="E">Erase (E)</button>
+    </div>
+    <span class="pill">Grid: <span id="gridSizeLabel">50</span>px</span>
+    <input type="range" id="gridSize" min="24" max="128" value="50">
+    <label class="pill" style="display:flex; gap:6px; align-items:center; padding:2px 8px">
+      <input type="checkbox" id="snap" checked> Snap
+    </label>
+    <div style="margin-left:auto; display:flex; gap:8px; align-items:center">
+      <button class="btn" id="resetBtn" title="Clear saved data (tokens, gallery, map, background)">Reset</button>
+      <button class="btn" id="deleteSelectedBtn" title="Delete selected (Del/Backspace)">Delete Selected</button>
+    </div>
+  </div>
+
+  <!-- LEFT: LIBRARY -->
+  <div class="left">
+    <div class="sect">Board Background</div>
+    <div class="pane">
+      <div class="field">
+        <label>Upload Background (behind map)</label>
+        <input type="file" id="bgInput" accept="image/*" />
+      </div>
+      <div class="field"><button class="btn" id="clearBgBtn">Clear Background</button></div>
+    </div>
+
+    <div class="sect">Map</div>
+    <div class="pane">
+      <div class="field">
+        <label>Upload Map (or drop onto board)</label>
+        <input type="file" id="mapInput" accept="image/*" />
+      </div>
+      <div class="field"><button class="btn" id="clearMapBtn">Clear Map</button></div>
+    </div>
+
+    <div class="sect">Token Photos (Gallery)</div>
+    <div class="pane">
+      <div class="field">
+        <label>Upload Token Photos</label>
+        <input type="file" id="tokenInput" accept="image/*" multiple />
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="sect">Tokens on Board</div>
+    <div class="pane">
+      <div class="toklist" id="toklist"></div>
+    </div>
+  </div>
+
+  <!-- STAGE -->
+  <div class="stageWrap" id="stageWrap">
+    <div class="stageToolbar">
+      <span class="pill">Wheel = Zoom • P drag = Pan • S drag = Move</span>
+    </div>
+    <canvas class="stage" id="stage"></canvas>
+
+    <!-- TOKEN EDITOR -->
+    <div class="tokenEditor" id="tokenEditor">
+      <div class="title">Token Properties</div>
+      <div class="row">
+        <label class="hint" for="tokName" style="width:70px">Name</label>
+        <input id="tokName" type="text" placeholder="Goblin 1" />
+      </div>
+      <div class="row">
+        <label class="hint" for="tokColor" style="width:70px">Color</label>
+        <input id="tokColor" type="color" value="#60a5fa" />
+      </div>
+      <div class="row">
+        <label class="hint" style="width:70px">Photo</label>
+        <select id="tokPhotoSel"><option value="">— choose from gallery —</option></select>
+        <label class="btn" style="padding:6px 10px">
+          Upload<input type="file" id="tokPhotoUpload" accept="image/*" style="display:none">
+        </label>
+      </div>
+      <div class="row" style="justify-content:flex-end; gap:6px">
+        <button class="btn" id="tokClearPhoto">Clear Photo</button>
+      </div>
+      <div class="hint" id="colorHint" style="display:none">Color affects circle tokens. Image tokens ignore color fill.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ====================== SAFE HELPERS ====================== */
+function jget(key, fallback){
+  try{
+    const raw = localStorage.getItem(key);
+    if(!raw || raw === 'undefined' || raw === 'null') return fallback;
+    const val = JSON.parse(raw);
+    return (val===null || typeof val==='undefined') ? fallback : val;
+  }catch(e){
+    console.warn('Bad JSON in localStorage key:', key, e);
+    return fallback;
+  }
+}
+function isResetRequest(){
+  return /[?#]reset(=1)?/i.test(location.search) || /#reset/i.test(location.hash);
+}
+function hardReset(){
+  ['vv_tool','vv_grid','vv_snap','vv_zoom','vv_bg','vv_map','vv_tokens','vv_gallery','vv_sel']
+    .forEach(k=>localStorage.removeItem(k));
+}
+
+/* URL-triggered reset */
+if(isResetRequest()) { hardReset(); }
+
+/* ====================== State ====================== */
+const state = {
+  tool: localStorage.getItem('vv_tool') || 'selectToken',
+  gridSize: parseInt(localStorage.getItem('vv_grid')||'50',10),
+  snap: localStorage.getItem('vv_snap')!=='0',
+  zoom: parseFloat(localStorage.getItem('vv_zoom')||'1'),
+  pan:{x:0,y:0},
+  background: localStorage.getItem('vv_bg') || '',
+  map: localStorage.getItem('vv_map') || '',
+  tokens: Array.isArray(jget('vv_tokens', [])) ? jget('vv_tokens', []) : [],
+  gallery: Array.isArray(jget('vv_gallery', [])) ? jget('vv_gallery', []) : [],
+  selectedTokenId: localStorage.getItem('vv_sel') || ''
+};
+function save(){
+  localStorage.setItem('vv_tool', state.tool);
+  localStorage.setItem('vv_grid', String(state.gridSize));
+  localStorage.setItem('vv_snap', state.snap?'1':'0');
+  localStorage.setItem('vv_zoom', String(state.zoom));
+  localStorage.setItem('vv_bg', state.background || '');
+  localStorage.setItem('vv_map', state.map || '');
+  /* drop transient fields before saving */
+  const safeTokens = (Array.isArray(state.tokens)?state.tokens:[]).map(t=>({...t, imgObj:undefined}));
+  localStorage.setItem('vv_tokens', JSON.stringify(safeTokens));
+  localStorage.setItem('vv_gallery', JSON.stringify(Array.isArray(state.gallery)?state.gallery:[]));
+  localStorage.setItem('vv_sel', state.selectedTokenId || '');
+}
+
+/* ====================== DOM ====================== */
+const stage = document.getElementById('stage');
+const ctx = stage.getContext('2d');
+const toolSeg = document.getElementById('toolSeg');
+const gridSizeInput = document.getElementById('gridSize');
+const gridSizeLabel = document.getElementById('gridSizeLabel');
+const snapChk = document.getElementById('snap');
+const bgInput = document.getElementById('bgInput');
+const clearBgBtn = document.getElementById('clearBgBtn');
+const mapInput = document.getElementById('mapInput');
+const clearMapBtn = document.getElementById('clearMapBtn');
+const tokenInput = document.getElementById('tokenInput');
+const thumbs = document.getElementById('thumbs');
+const toklist = document.getElementById('toklist');
+const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+const tokenEditor = document.getElementById('tokenEditor');
+const tokNameInput = document.getElementById('tokName');
+const tokColorInput = document.getElementById('tokColor');
+const colorHint = document.getElementById('colorHint');
+const tokPhotoSel = document.getElementById('tokPhotoSel');
+const tokPhotoUpload = document.getElementById('tokPhotoUpload');
+const tokClearPhoto = document.getElementById('tokClearPhoto');
+
+/* ====================== Utils ====================== */
+function fileToDataURL(file){ return new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.readAsDataURL(file); }); }
+function setTool(name){
+  state.tool = name; save();
+  toolSeg.querySelectorAll('button').forEach(b=>b.classList.toggle('active', b.dataset.tool===name));
+}
+toolSeg.querySelectorAll('button').forEach(b=> b.addEventListener('click', ()=> setTool(b.dataset.tool)));
+setTool(state.tool);
+
+function pointerOnCanvas(e){ const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function screenToWorld(px, py){ return { x: (px - state.pan.x) / state.zoom, y: (py - state.pan.y) / state.zoom }; }
+function worldToScreen(wx, wy){ return { x: wx * state.zoom + state.pan.x, y: wy * state.zoom + state.pan.y }; }
+function snap(v){ return state.snap? Math.round(v/state.gridSize)*state.gridSize : v; }
+
+/* ====================== Images ====================== */
+let bgImg=null, mapImg=null;
+function loadBackground(src){ if(!src){ bgImg=null; state.background=''; save(); draw(); return; }
+  const img=new Image(); img.onload=()=>{ bgImg=img; state.background=src; save(); draw(); }; img.src=src; img.onerror=()=>{ bgImg=null; }; }
+function loadMap(src){ if(!src){ mapImg=null; state.map=''; save(); draw(); return; }
+  const img=new Image(); img.onload=()=>{ mapImg=img; state.map=src; save(); fitToView(); draw(); }; img.src=src; img.onerror=()=>{ mapImg=null; }; }
+
+if(state.background) loadBackground(state.background);
+if(state.map) loadMap(state.map);
+
+/* ====================== Canvas sizing (HiDPI) ====================== */
+function resizeCanvas(){
+  const wrap = document.getElementById('stageWrap');
+  const rect = wrap.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  stage.style.width = rect.width + 'px';
+  stage.style.height = rect.height + 'px';
+  stage.width = Math.floor(rect.width * dpr);
+  stage.height = Math.floor(rect.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+new ResizeObserver(resizeCanvas).observe(document.getElementById('stageWrap'));
+resizeCanvas();
+
+/* ====================== Draw ====================== */
+function drawGrid(){
+  const g = state.gridSize; if(g<8) return;
+  ctx.save(); ctx.translate(state.pan.x, state.pan.y); ctx.scale(state.zoom, state.zoom);
+  const rect = stage.getBoundingClientRect();
+  const w = mapImg? mapImg.width : rect.width;
+  const h = mapImg? mapImg.height: rect.height;
+  ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1/state.zoom; ctx.globalAlpha = .35;
+  for(let x=0;x<=w;x+=g){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for(let y=0;y<=h;y+=g){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  ctx.restore();
+}
+function drawTokens(){
+  ctx.save(); ctx.translate(state.pan.x, state.pan.y); ctx.scale(state.zoom, state.zoom);
+  const arr = Array.isArray(state.tokens)?state.tokens:[];
+  for(const t of arr){
+    const sel = t.id===state.selectedTokenId;
+    if(t.type==='img' && t.imgObj){
+      const w=t.w||64, h=t.h||64;
+      ctx.drawImage(t.imgObj, t.x-w/2, t.y-h/2, w, h);
+      ctx.lineWidth=2/state.zoom; ctx.strokeStyle=sel?'#fbbf24':'#1f2937'; ctx.strokeRect(t.x-w/2, t.y-h/2, w, h);
+      if(t.label){
+        ctx.fillStyle='#0b1324cc'; ctx.fillRect(t.x-w/2, t.y+h/2+4, w, 16);
+        ctx.fillStyle='#e5e7eb'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(t.label, t.x, t.y+h/2+12);
+      }
+    }else{
+      const r=18;
+      if(sel){ ctx.beginPath(); ctx.arc(t.x, t.y, r+5, 0, Math.PI*2); ctx.fillStyle='#fde68a33'; ctx.fill(); }
+      ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI*2);
+      ctx.fillStyle=t.color||'#60a5fa'; ctx.fill();
+      ctx.lineWidth=2/state.zoom; ctx.strokeStyle=sel?'#fbbf24':'#111827'; ctx.stroke();
+      ctx.fillStyle='#0b0f1a'; ctx.font='14px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText((t.label||'A').toUpperCase(), t.x, t.y);
+    }
+  }
+  ctx.restore();
+}
+function draw(){
+  const rect = stage.getBoundingClientRect();
+  ctx.clearRect(0,0,rect.width,rect.height);
+  ctx.fillStyle='#07101f'; ctx.fillRect(0,0,rect.width,rect.height);
+  // background (cover)
+  if(bgImg){
+    const cw = rect.width, ch = rect.height;
+    const scale = Math.max(cw/bgImg.width, ch/bgImg.height);
+    const dw = bgImg.width*scale, dh = bgImg.height*scale;
+    const dx = (cw-dw)/2, dy = (ch-dh)/2;
+    ctx.drawImage(bgImg, dx, dy, dw, dh);
+  }
+  if(mapImg){ ctx.save(); ctx.translate(state.pan.x, state.pan.y); ctx.scale(state.zoom, state.zoom); ctx.drawImage(mapImg, 0, 0); ctx.restore(); }
+  drawGrid(); drawTokens();
+}
+
+/* ====================== Controls ====================== */
+gridSizeInput.value = state.gridSize; gridSizeLabel.textContent = state.gridSize;
+gridSizeInput.addEventListener('input', ()=>{ state.gridSize=parseInt(gridSizeInput.value,10); gridSizeLabel.textContent=state.gridSize; save(); draw(); });
+snapChk.checked = state.snap; snapChk.addEventListener('change', ()=>{ state.snap=snapChk.checked; save(); });
+
+bgInput.addEventListener('change', async ()=>{
+  const f = bgInput.files[0]; if(!f) return; const url = await fileToDataURL(f); loadBackground(url); bgInput.value='';
+});
+clearBgBtn.addEventListener('click', ()=>{ if(confirm('Clear background?')) loadBackground(''); });
+
+mapInput.addEventListener('change', async ()=>{
+  const f = mapInput.files[0]; if(!f) return; const url = await fileToDataURL(f); loadMap(url); mapInput.value='';
+});
+clearMapBtn.addEventListener('click', ()=>{ if(confirm('Clear map?')) loadMap(''); });
+
+tokenInput.addEventListener('change', async ()=>{
+  const files = Array.from(tokenInput.files||[]);
+  for(const f of files){
+    const src = await fileToDataURL(f);
+    const name = (f.name||'token').replace(/\.[^.]+$/,'');
+    (state.gallery ||= []).push({id:'g_'+Date.now()+Math.random().toString(36).slice(2,6), name, src});
+  }
+  save(); rebuildThumbs(); rebuildGallerySelect(); tokenInput.value='';
+});
+
+/* ====================== Gallery & Tokens side panels ====================== */
+function rebuildThumbs(){
+  thumbs.innerHTML = '';
+  const gal = Array.isArray(state.gallery)?state.gallery:[];
+  if(!gal.length){
+    const p=document.createElement('div'); p.style.color='#9ca3af'; p.style.fontSize='12px'; p.textContent='No token photos yet.';
+    thumbs.appendChild(p); return;
+  }
+  for(const g of gal){
+    const el = document.createElement('div');
+    el.className='thumb';
+    el.innerHTML = `<img src="${g.src}"><button data-id="${g.id}">Spawn</button>`;
+    el.querySelector('button').addEventListener('click', ()=>spawnImageToken(g));
+    el.draggable=true;
+    el.addEventListener('dragstart', ev=>{
+      ev.dataTransfer.setData('text/plain', JSON.stringify({type:'gallery', id:g.id}));
+    });
+    thumbs.appendChild(el);
+  }
+}
+function rebuildGallerySelect(){
+  const sel = tokPhotoSel;
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">— choose from gallery —</option>';
+  const gal = Array.isArray(state.gallery)?state.gallery:[];
+  for(const g of gal){
+    const o=document.createElement('option'); o.value=g.id; o.textContent=g.name; sel.appendChild(o);
+  }
+  if(keep) sel.value = keep;
+}
+function rebuildTokenList(){
+  toklist.innerHTML = '';
+  const arr = Array.isArray(state.tokens)?state.tokens:[];
+  if(!arr.length){
+    const p=document.createElement('div'); p.className='mini'; p.textContent='No tokens on board yet.'; toklist.appendChild(p); return;
+  }
+  for(const t of arr){
+    const row=document.createElement('div'); row.className='tokrow';
+    const sw=document.createElement('div'); sw.className='tokswatch';
+    if(t.type==='img' && t.src){ const im=new Image(); im.src=t.src; sw.appendChild(im); }
+    else { sw.style.background = t.color || '#60a5fa'; }
+    const name=document.createElement('div'); name.className='name'; name.textContent=t.label || (t.type==='img'?'(image token)':'(circle token)');
+    const btn=document.createElement('button'); btn.className='btn'; btn.style.padding='4px 8px'; btn.textContent='Select';
+    btn.addEventListener('click', ()=>{ state.selectedTokenId=t.id; save(); draw(); openTokenEditor(); });
+    row.appendChild(sw); row.appendChild(name); row.appendChild(btn);
+    toklist.appendChild(row);
+  }
+}
+rebuildThumbs(); rebuildGallerySelect(); rebuildTokenList();
+
+/* ====================== Interaction ====================== */
+let draggingTokenId=null, draggingPan=false, lastMouse={x:0,y:0};
+
+function pickToken(px,py){
+  const {x,y}=screenToWorld(px,py);
+  const arr = Array.isArray(state.tokens)?state.tokens:[];
+  for(let i=arr.length-1;i>=0;i--){
+    const t=arr[i];
+    if(t.type==='img'){
+      const w=t.w||64,h=t.h||64;
+      if(x>=t.x-w/2 && x<=t.x+w/2 && y>=t.y-h/2 && y<=t.y+h/2) return t.id;
+    }else{
+      const dx=x-t.x,dy=y-t.y; if(Math.hypot(dx,dy)<=18) return t.id;
+    }
+  }
+  return null;
+}
+function updateCursorForHover(px, py){
+  if(state.tool!=='selectToken'){ stage.style.cursor = 'default'; return; }
+  const id = pickToken(px, py);
+  stage.style.cursor = id ? 'grab' : 'default';
+}
+
+stage.addEventListener('mousedown', (e)=>{
+  const p = pointerOnCanvas(e); lastMouse = p;
+  if(state.tool==='selectToken'){
+    const id = pickToken(p.x,p.y);
+    if(id){ state.selectedTokenId=id; save(); draggingTokenId=id; stage.style.cursor='grabbing'; openTokenEditor(); }
+    else { state.selectedTokenId=''; save(); draw(); closeTokenEditor(); }
+  }else if(state.tool==='panMap'){
+    draggingPan=true; stage.style.cursor='grabbing';
+  }else if(state.tool==='erase'){
+    const id = pickToken(p.x,p.y);
+    if(id){ const i=(Array.isArray(state.tokens)?state.tokens:[]).findIndex(t=>t.id===id); if(i>=0){ state.tokens.splice(i,1); if(state.selectedTokenId===id) {state.selectedTokenId=''; closeTokenEditor();} save(); draw(); rebuildTokenList(); } }
+  }else if(state.tool==='token'){
+    const w = screenToWorld(p.x,p.y);
+    const t={id:'t_'+Date.now()+Math.random().toString(36).slice(2,6), type:'quick', x:snap(w.x), y:snap(w.y), label:'A', color:'#60a5fa'};
+    (state.tokens ||= []).push(t); state.selectedTokenId=t.id; save(); draw(); openTokenEditor(); rebuildTokenList();
+  }
+});
+stage.addEventListener('mousemove', (e)=>{
+  const p = pointerOnCanvas(e);
+  const dx = p.x - lastMouse.x, dy = p.y - lastMouse.y; lastMouse = p;
+  if(draggingTokenId){
+    const t=(Array.isArray(state.tokens)?state.tokens:[]).find(t=>t.id===draggingTokenId);
+    if(t){ const w=screenToWorld(p.x,p.y); t.x=snap(w.x); t.y=snap(w.y); save(); draw(); }
+  }else if(draggingPan){
+    state.pan.x+=dx; state.pan.y+=dy; save(); draw();
+  }else{
+    updateCursorForHover(p.x, p.y);
+  }
+});
+window.addEventListener('mouseup', ()=>{ draggingTokenId=null; draggingPan=false; stage.style.cursor='default'; });
+
+stage.addEventListener('wheel', (e)=>{
+  e.preventDefault();
+  const p = pointerOnCanvas(e);
+  const before = state.zoom, factor = Math.pow(1.1, -Math.sign(e.deltaY));
+  const nz = Math.min(2.5, Math.max(0.25, before * factor));
+  const w = screenToWorld(p.x, p.y);
+  state.zoom = nz;
+  const s = worldToScreen(w.x, w.y);
+  state.pan.x += (p.x - s.x);
+  state.pan.y += (p.y - s.y);
+  save(); draw(); updateCursorForHover(p.x, p.y);
+},{passive:false});
+
+/* Drag & Drop */
+stage.addEventListener('dragover', e=>{ e.preventDefault(); });
+stage.addEventListener('drop', async (e)=>{
+  e.preventDefault();
+  const p = pointerOnCanvas(e);
+  const payload = e.dataTransfer.getData('text/plain');
+  if(payload){
+    try{
+      const obj = JSON.parse(payload);
+      if(obj.type==='gallery'){
+        const g = (Array.isArray(state.gallery)?state.gallery:[]).find(x=>x.id===obj.id);
+        if(g) return spawnImageToken(g, p.x, p.y);
+      }
+    }catch{}
+  }
+  const files = Array.from(e.dataTransfer.files||[]).filter(f=>/^image\//.test(f.type));
+  if(!files.length) return;
+  if(!state.background && files.length===1){ const src = await fileToDataURL(files[0]); loadBackground(src); return; }
+  if(!state.map && files.length===1){ const src = await fileToDataURL(files[0]); loadMap(src); return; }
+  for(const f of files){
+    const src = await fileToDataURL(f);
+    const g = {id:'g_'+Date.now()+Math.random().toString(36).slice(2,6), name:(f.name||'token').replace(/\.[^.]+$/,''), src};
+    (state.gallery ||= []).push(g);
+    spawnImageToken(g, p.x, p.y, false);
+  }
+  save(); rebuildThumbs(); rebuildGallerySelect();
+});
+
+/* Spawn image token */
+function spawnImageToken(g, px, py, centerIfMissing=true){
+  const img = new Image();
+  img.onload = ()=>{
+    const w = (px!=null && py!=null) ? screenToWorld(px,py)
+             : (centerIfMissing ? screenToWorld(stage.getBoundingClientRect().width/2, stage.getBoundingClientRect().height/2)
+                                 : {x:64,y:64});
+    const t={id:'t_'+Date.now()+Math.random().toString(36).slice(2,6), type:'img', x:snap(w.x), y:snap(w.y), src:g.src, w:64,h:64, imgObj:img, label:g.name};
+    (state.tokens ||= []).push(t); state.selectedTokenId=t.id; save(); draw(); openTokenEditor(); rebuildTokenList();
+  };
+  img.onerror = ()=>{ console.warn('Failed to load token image'); };
+  img.src = g.src;
+}
+
+/* Delete selected */
+function deleteSelected(){
+  if(!state.selectedTokenId) return;
+  const i = (Array.isArray(state.tokens)?state.tokens:[]).findIndex(t=>t.id===state.selectedTokenId);
+  if(i>=0){ state.tokens.splice(i,1); state.selectedTokenId=''; save(); draw(); closeTokenEditor(); rebuildTokenList(); }
+}
+deleteSelectedBtn.addEventListener('click', deleteSelected);
+window.addEventListener('keydown', (e)=>{
+  if(e.target.matches('input,textarea,select')) return;
+  if(e.key==='s'||e.key==='S') setTool('selectToken');
+  if(e.key==='p'||e.key==='P') setTool('panMap');
+  if(e.key==='t'||e.key==='T') setTool('token');
+  if(e.key==='e'||e.key==='E') setTool('erase');
+  if(e.key==='Delete' || e.key==='Backspace') deleteSelected();
+});
+
+/* Fit map to view */
+function fitToView(){
+  if(!mapImg) return;
+  const rect = stage.getBoundingClientRect();
+  const scale = Math.min(rect.width/mapImg.width, rect.height/mapImg.height);
+  state.zoom = Math.max(0.25, Math.min(2.5, scale));
+  state.pan.x = (rect.width  - mapImg.width*state.zoom)/2;
+  state.pan.y = (rect.height - mapImg.height*state.zoom)/2;
+  save();
+}
+
+/* ====================== Token Editor ====================== */
+function openTokenEditor(){
+  const t = (Array.isArray(state.tokens)?state.tokens:[]).find(x=>x.id===state.selectedTokenId);
+  if(!t){ closeTokenEditor(); return; }
+  tokenEditor.style.display = 'block';
+  tokNameInput.value = t.label || '';
+  tokColorInput.disabled = (t.type==='img');
+  colorHint.style.display = (t.type==='img') ? 'block' : 'none';
+  tokColorInput.value = (t.type==='img' ? '#60a5fa' : (t.color || '#60a5fa'));
+  rebuildGallerySelect();
+}
+function closeTokenEditor(){ tokenEditor.style.display = 'none'; }
+
+tokNameInput.addEventListener('input', ()=>{
+  const t = (Array.isArray(state.tokens)?state.tokens:[]).find(x=>x.id===state.selectedTokenId);
+  if(!t) return; t.label = tokNameInput.value; save(); draw(); rebuildTokenList();
+});
+tokColorInput.addEventListener('input', ()=>{
+  const t = (Array.isArray(state.tokens)?state.tokens:[]).find(x=>x.id===state.selectedTokenId);
+  if(!t || t.type==='img') return; t.color = tokColorInput.value; save(); draw(); rebuildTokenList();
+});
+tokPhotoSel.addEventListener('change', ()=>{
+  const gid = tokPhotoSel.value; if(!gid) return;
+  const g = (Array.isArray(state.gallery)?state.gallery:[]).find(x=>x.id===gid); if(!g) return;
+  const t = (Array.isArray(state.tokens)?state.tokens:[]).find(x=>x.id===state.selectedTokenId); if(!t) return;
+  const img = new Image();
+  img.onload = ()=>{ t.type='img'; t.src=g.src; t.imgObj=img; t.w=t.w||64; t.h=t.h||64; tokColorInput.disabled=true; colorHint.style.display='block'; save(); draw(); rebuildTokenList(); };
+  img.src = g.src;
+});
+tokPhotoUpload.addEventListener('change', async ()=>{
+  const f = tokPhotoUpload.files[0]; if(!f) return;
+  const src = await fileToDataURL(f);
+  const t = (Array.isArray(state.tokens)?state.tokens:[]).find(x=>x.id===state.selectedTokenId); if(!t) return;
+  const img = new Image();
+  img.onload = ()=>{ t.type='img'; t.src=src; t.imgObj=img; t.w=t.w||64; t.h=t.h||64; tokColorInput.disabled=true; colorHint.style.display='block'; save(); draw(); rebuildTokenList(); };
+  img.src = src;
+  tokPhotoUpload.value='';
+});
+tokClearPhoto.addEventListener('click', ()=>{
+  const t = (Array.isArray(state.tokens)?state.tokens:[]).find(x=>x.id===state.selectedTokenId); if(!t) return;
+  t.type='quick'; t.src=''; t.imgObj=null; t.w=undefined; t.h=undefined; t.color = t.color || '#60a5fa';
+  tokColorInput.disabled=false; colorHint.style.display='none';
+  save(); draw(); rebuildTokenList();
+});
+
+/* ====================== Reset button ====================== */
+resetBtn.addEventListener('click', ()=>{
+  if(confirm('This will clear saved tokens, gallery, map, and background. Continue?')){
+    hardReset();
+    location.reload();
+  }
+});
+</script>
+</body>
+</html>
